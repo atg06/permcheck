@@ -16,6 +16,13 @@ class T(unittest.TestCase):
         self.assertEqual(audit_file(Path("id_rsa"), 0o600), [])
         self.assertTrue(audit_file(Path("server.PEM"), 0o640))
 
+    def test_security_key_names(self):
+        # FIDO/U2F keys created by `ssh-keygen -t ed25519-sk` / `ecdsa-sk`
+        for name in ("id_ed25519_sk", "id_ecdsa_sk"):
+            self.assertTrue(any("private key" in x for x in audit_file(Path(name), 0o644)), name)
+            self.assertEqual(audit_file(Path(name), 0o600), [], name)
+        self.assertEqual(audit_file(Path("id_ed25519_sk.pub"), 0o644), [])
+
     @unittest.skipIf(os.name == "nt", "POSIX permissions only")
     def test_audit_dir(self):
         with tempfile.TemporaryDirectory() as d:

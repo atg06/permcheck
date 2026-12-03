@@ -4,7 +4,7 @@ import os
 import stat
 from pathlib import Path
 
-KEY_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
+KEY_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "id_ecdsa_sk", "id_ed25519_sk"}
 KEY_SUFFIXES = (".pem", ".key", ".p12", ".pfx")
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv"}
 
