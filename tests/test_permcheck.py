@@ -1,10 +1,13 @@
+import io
 import os
 import stat
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
-from permcheck.core import audit, audit_file
+from permcheck.cli import main
+from permcheck.core import audit, audit_dir, audit_file
 
 
 class T(unittest.TestCase):
@@ -31,6 +34,28 @@ class T(unittest.TestCase):
             res = audit(d)
             self.assertEqual(len(res), 1)
             self.assertTrue(res[0][0].endswith("bad.txt"))
+
+    def test_dir_modes(self):
+        self.assertTrue(audit_dir(Path("shared"), 0o777))
+        self.assertEqual(audit_dir(Path("tmp"), 0o1777), [])  # sticky bit, like /tmp
+        self.assertEqual(audit_dir(Path("home"), 0o755), [])
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions only")
+    def test_audit_world_writable_subdir(self):
+        with tempfile.TemporaryDirectory() as d:
+            sub = Path(d, "upload"); sub.mkdir(); sub.chmod(0o777)
+            res = audit(d)
+            self.assertEqual(len(res), 1)
+            self.assertTrue(res[0][0].endswith("upload"))
+            self.assertIn("directory", res[0][2])
+            sub.chmod(0o1777)
+            self.assertEqual(audit(d), [])
+
+    def test_missing_directory_is_an_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            with redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main([str(Path(d, "nope"))]), 2)
+            self.assertIn("not a directory", err.getvalue())
 
 
 if __name__ == "__main__":

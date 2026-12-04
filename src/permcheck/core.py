@@ -22,10 +22,30 @@ def audit_file(path: Path, mode: int):
     return problems
 
 
+def audit_dir(path: Path, mode: int):
+    """Return a list of problem descriptions for one directory mode."""
+    if mode & stat.S_IWOTH and not mode & stat.S_ISVTX:
+        return ["world-writable directory without sticky bit (others can delete or replace files)"]
+    return []
+
+
+def _check_dir(path: Path, findings: list) -> None:
+    try:
+        st = path.lstat()
+    except OSError:
+        return
+    if stat.S_ISDIR(st.st_mode):
+        for problem in audit_dir(path, stat.S_IMODE(st.st_mode)):
+            findings.append((str(path), oct(stat.S_IMODE(st.st_mode)), problem))
+
+
 def audit(root) -> list:
     findings = []
+    _check_dir(Path(root), findings)
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for name in dirnames:
+            _check_dir(Path(dirpath) / name, findings)
         for name in filenames:
             p = Path(dirpath) / name
             try:

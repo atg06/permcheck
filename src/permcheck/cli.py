@@ -11,6 +11,9 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
     if os.name == "nt":
         print("note: Windows does not use POSIX permission bits; run this in WSL, Linux or macOS.", file=sys.stderr)
+    if not os.path.isdir(args.directory):
+        print(f"error: not a directory: {args.directory}", file=sys.stderr)
+        return 2
     findings = audit(args.directory)
     for path, mode, problem in findings:
         print(f"{path}  [{mode}]  {problem}")
