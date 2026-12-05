@@ -9,6 +9,18 @@ KEY_SUFFIXES = (".pem", ".key", ".p12", ".pfx")
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv"}
 
 
+def _looks_like_private_key(path: Path) -> bool:
+    """True for a file in a .ssh directory whose first line is a PEM/OpenSSH private key header."""
+    if path.parent.name != ".ssh" or path.name.endswith(".pub"):
+        return False
+    try:
+        with open(path, "rb") as f:
+            first = f.read(64).split(b"\n", 1)[0].strip()
+    except OSError:
+        return False
+    return first.startswith(b"-----BEGIN ") and first.endswith(b"PRIVATE KEY-----")
+
+
 def audit_file(path: Path, mode: int):
     """Return a list of problem descriptions for one file mode."""
     problems = []
@@ -17,6 +29,8 @@ def audit_file(path: Path, mode: int):
     if (mode & stat.S_IXUSR) and (mode & (stat.S_IWGRP | stat.S_IWOTH)):
         problems.append("executable and writable by group/others")
     is_key = path.name in KEY_NAMES or path.name.lower().endswith(KEY_SUFFIXES)
+    if not is_key and mode & (stat.S_IRWXG | stat.S_IRWXO):
+        is_key = _looks_like_private_key(path)
     if is_key and mode & (stat.S_IRWXG | stat.S_IRWXO):
         problems.append("private key readable/writable by group or others (use 600)")
     return problems

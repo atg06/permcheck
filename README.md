@@ -30,7 +30,7 @@ Example output:
 2 finding(s)
 ```
 
-Flags world-writable files, world-writable directories without the sticky bit, executables writable by group/others, and private keys (`id_*`, `*.pem`, `*.key`) with loose permissions. POSIX only (Linux, macOS, WSL). Exit code 1 if anything is found, 2 if a path does not exist.
+Flags world-writable files, world-writable directories without the sticky bit, executables writable by group/others, and private keys (`id_*`, `*.pem`, `*.key`, and any file in a `.ssh` directory whose first line is a `-----BEGIN ... PRIVATE KEY-----` header) with loose permissions. POSIX only (Linux, macOS, WSL). Exit code 1 if anything is found, 2 if a path does not exist.
 
 ## Development
 

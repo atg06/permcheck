@@ -26,6 +26,22 @@ class T(unittest.TestCase):
             self.assertEqual(audit_file(Path(name), 0o600), [], name)
         self.assertEqual(audit_file(Path("id_ed25519_sk.pub"), 0o644), [])
 
+    def test_custom_named_key_in_ssh_dir(self):
+        header = "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n"
+        with tempfile.TemporaryDirectory() as d:
+            ssh = Path(d, ".ssh"); ssh.mkdir()
+            for name in ("id_rsa_github", "deploy_key"):
+                key = Path(ssh, name); key.write_text(header)
+                self.assertTrue(any("private key" in x for x in audit_file(key, 0o644)), name)
+                self.assertEqual(audit_file(key, 0o600), [], name)
+            Path(ssh, "id_rsa_github.pub").write_text(header)
+            Path(ssh, "config").write_text("Host *\n")
+            Path(ssh, "blob").write_bytes(b"\x00\xff" * 100)
+            for name in ("id_rsa_github.pub", "config", "blob", "missing"):
+                self.assertEqual(audit_file(Path(ssh, name), 0o644), [], name)
+            outside = Path(d, "deploy_key"); outside.write_text(header)
+            self.assertEqual(audit_file(outside, 0o644), [])  # only .ssh dirs are read
+
     @unittest.skipIf(os.name == "nt", "POSIX permissions only")
     def test_audit_dir(self):
         with tempfile.TemporaryDirectory() as d:
