@@ -55,7 +55,22 @@ class T(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(main([str(Path(d, "nope"))]), 2)
-            self.assertIn("not a directory", err.getvalue())
+            self.assertIn("path not found", err.getvalue())
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions only")
+    def test_single_file_and_several_paths(self):
+        with tempfile.TemporaryDirectory() as d:
+            key = Path(d, "id_ed25519"); key.write_text("x"); key.chmod(0o644)
+            res = audit(key)
+            self.assertEqual(len(res), 1)
+            self.assertIn("private key", res[0][2])
+            key.chmod(0o600)
+            self.assertEqual(audit(key), [])
+            other = Path(d, "sub"); other.mkdir(); other.chmod(0o755)
+            bad = Path(other, "w.txt"); bad.write_text("x"); bad.chmod(0o666)
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(main([str(key)]), 0)
+                self.assertEqual(main([str(key), str(other)]), 1)
 
 
 if __name__ == "__main__":

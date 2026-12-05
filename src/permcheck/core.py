@@ -39,21 +39,27 @@ def _check_dir(path: Path, findings: list) -> None:
             findings.append((str(path), oct(stat.S_IMODE(st.st_mode)), problem))
 
 
+def _check_file(path: Path, findings: list) -> None:
+    try:
+        st = path.lstat()
+    except OSError:
+        return
+    if stat.S_ISREG(st.st_mode):
+        for problem in audit_file(path, stat.S_IMODE(st.st_mode)):
+            findings.append((str(path), oct(stat.S_IMODE(st.st_mode)), problem))
+
+
 def audit(root) -> list:
+    """Audit a directory tree, or a single file if ``root`` is a file."""
     findings = []
+    if Path(root).is_file():
+        _check_file(Path(root), findings)
+        return findings
     _check_dir(Path(root), findings)
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for name in dirnames:
             _check_dir(Path(dirpath) / name, findings)
         for name in filenames:
-            p = Path(dirpath) / name
-            try:
-                st = p.lstat()
-            except OSError:
-                continue
-            if not stat.S_ISREG(st.st_mode):
-                continue
-            for problem in audit_file(p, stat.S_IMODE(st.st_mode)):
-                findings.append((str(p), oct(stat.S_IMODE(st.st_mode)), problem))
+            _check_file(Path(dirpath) / name, findings)
     return findings
