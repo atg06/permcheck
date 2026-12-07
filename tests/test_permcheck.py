@@ -3,7 +3,7 @@ import os
 import stat
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from permcheck.cli import main
@@ -87,6 +87,17 @@ class T(unittest.TestCase):
             with redirect_stderr(io.StringIO()):
                 self.assertEqual(main([str(key)]), 0)
                 self.assertEqual(main([str(key), str(other)]), 1)
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions only")
+    def test_overlapping_paths_report_once(self):
+        with tempfile.TemporaryDirectory() as d:
+            sub = Path(d, "sub"); sub.mkdir()
+            bad = Path(sub, "w.txt"); bad.write_text("x"); bad.chmod(0o666)
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(main([d, str(sub), str(bad), d]), 1)
+            self.assertEqual(out.getvalue().count("w.txt"), 1)
+            self.assertIn("1 finding(s)", err.getvalue())
 
 
 if __name__ == "__main__":

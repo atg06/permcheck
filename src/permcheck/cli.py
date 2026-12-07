@@ -20,8 +20,14 @@ def main(argv=None) -> int:
     if missing:
         return 2
     findings = []
+    seen = set()
     for x in args.paths:
-        findings.extend(audit(x))
+        for finding in audit(x):
+            # Overlapping paths (e.g. "." and "sub") must not report a file twice.
+            key = (os.path.abspath(finding[0]), finding[2])
+            if key not in seen:
+                seen.add(key)
+                findings.append(finding)
     for path, mode, problem in findings:
         print(f"{path}  [{mode}]  {problem}")
     print(f"{len(findings)} finding(s)", file=sys.stderr)
